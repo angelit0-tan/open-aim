@@ -21,3 +21,6 @@ Desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# App data from running the app from source (npm start)
+test-data/
