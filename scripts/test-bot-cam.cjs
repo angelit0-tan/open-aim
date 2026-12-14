@@ -6,7 +6,8 @@ const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { transform, EDITS, HELPER } = require('../tools/patch-bot-cam.cjs');
 const DIRS = ['app/site/next/js', 'app/site/_assets/r20261021-1/next/js'];
-const read = (dir, name) => fs.readFileSync(path.join(__dirname, '..', dir, name), 'utf8');
+// git (core.autocrlf true) checks the bundles out with CRLF line ends; compare with LF like the patch writes them.
+const read = (dir, name) => fs.readFileSync(path.join(__dirname, '..', dir, name), 'utf8').replace(/\r\n/g, '\n');
 // The bundle before bot-cam-v1, rebuilt by undoing each edit (each must be there exactly once).
 function unpatched(name, s) {
   for (const [a, b] of EDITS[name]) { assert.equal(s.split(b).length - 1, 1, `${name}: patched text missing: ${b.slice(0, 60)}`); s = s.replace(b, () => a); }

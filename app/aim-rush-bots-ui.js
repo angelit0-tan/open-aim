@@ -48,7 +48,7 @@
     asking.add(code);
     try {
       const r = await fetch(`${API}?code=${code}`, { cache: "no-store" });
-      if (r.ok) { const p = (await r.json()).picks; picks.set(code, { bots: p.bots, mirror: p.mirror === true }); }
+      if (r.ok) { const p = (await r.json()).picks; picks.set(code, { bots: p.bots, mirror: p.mirror === true, style: p.style || "human" }); } // rush-style-v1
     } catch {} finally { asking.delete(code); }
     sync();
   }
@@ -128,7 +128,7 @@
     const before = picks.get(code);
     if (!before) return;
     next = { ...before, ...next, bots: Math.min(MAX, Math.max(1, next.bots ?? before.bots)) };
-    if (next.bots === before.bots && next.mirror === before.mirror) return;
+    if (next.bots === before.bots && next.mirror === before.mirror && next.style === before.style) return;
     picks.set(code, next);
     sync();
     try {

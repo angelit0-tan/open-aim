@@ -320,6 +320,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -514,6 +530,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -708,6 +740,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -902,6 +950,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -1096,6 +1160,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -1290,6 +1370,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -1484,6 +1580,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150
@@ -1678,6 +1790,22 @@
         0.4
        ],
        "mode": "reSpawner"
+      },
+      {
+       "kind": "shooter",
+       "difficulty": "hard",
+       "reaction": [
+        0.17,
+        0.23
+       ],
+       "cadence": "weapon",
+       "aimErrorDeg": 1.1,
+       "maxRangeM": 80,
+       "engage": "stop",
+       "resumeDelay": [
+        0.4,
+        0.8
+       ]
       }
      ],
      "health": 150

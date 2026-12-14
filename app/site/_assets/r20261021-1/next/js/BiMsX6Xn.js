@@ -4499,6 +4499,16 @@ function aimRushClear(g,ax,az,bx,bz){
 // one real side step away instead of being pushed, and no bot steps onto a spot another one stands on.
 // (Also: sight stays 0.5 s, waypoints kept until reached, lanes, spacing while running, stop near you with hysteresis.)
 function aimRushNear(e,n,x,z,tick,r){for(const [o,q] of AIM_RUSH_POS){if(o===e||q.k!==n.gridKey||q.t>tick||tick-q.t>2)continue;if(Math.hypot(x-q.x,z-q.z)<r)return true;}return false;}
+/* rush-dip-v1: the Original bot's half / full crouches while it fights (tools/patch-rush-dip.cjs) */
+function aimRushDip(s,tick,i,rng,active){
+ const R=(a,b)=>a+rng.next()*(b-a);
+ if(s.dpU>tick&&active)return s.dpA;
+ if(s.dpU>=0&&s.dpU<=tick){s.dpU=-1;s.dpN=tick+Math.round(R(0.8,2)/i);}
+ if(!active){s.dpU=-1;if(!(s.dpN>tick))s.dpN=tick+Math.round(R(0.3,1)/i);return 0;}
+ if(s.dpN===void 0)s.dpN=tick+Math.round(R(0.3,1)/i);
+ if(tick>=s.dpN){const full=rng.next()<0.45;s.dpA=full?1:0.5;s.dpU=tick+Math.round((full?1:0.4)/i);return s.dpA;}
+ return 0;
+}
 function aimRushUpdate(n,e,t,i,s){
  const me=t.me;if(!me||!me.position||!(i>0))return;
  const tick=t.tick,p=e.position,P=me.position,g=aimRushGrid(n);
@@ -4622,7 +4632,7 @@ function aimRushUpdate(n,e,t,i,s){
   if(s.pf&&fighting&&s.pp==="jump"&&!inAir&&tick>=(s.jn??0)){s.jt=tick;s.jn=tick+Math.round((jt+e.rng.range(.6,1.6))/i);}
   const E=s.jt===void 0?1e9:(tick-s.jt)*i;
   if(s.pp==="jump"&&E<jt){p.y+=Math.max(0,jv*E-.5*g*E*E);s.vy=jv-g*E;s.air=1;}
-  const still=Math.hypot(s.vx||0,s.vz||0)<.8,want=s.pf&&fighting&&s.pp==="crouch"&&still?1:0,c0=s.cr||0,c=c0+Math.max(-i/.15,Math.min(i/.15,want-c0));s.cr=c;
+  const still=Math.hypot(s.vx||0,s.vz||0)<.8,want=s.pf&&fighting&&s.pp==="crouch"&&still?1:s.pp==="dip"?aimRushDip(s,tick,i,e.rng,!!(s.pf&&fighting&&still)):0,c0=s.cr||0,c=c0+Math.max(-i/.15,Math.min(i/.15,want-c0));s.cr=c;
   e.behavior.studioCrouch={born:e.bornTick,amount:c,low:c>.5,nextAt:-1,until:-1};
  }
  AIM_RUSH_POS.set(e,{x:p.x,z:p.z,t:tick,k:n.gridKey});
@@ -4641,6 +4651,63 @@ function aimRushUpdate(n,e,t,i,s){
 // once it has peeked. Path grid, map walls, height, separation: the same helpers as the old Hunter (aimRushUpdate).
 // "push" hands over to aimRushUpdate (Swing + A-D) for the rest of that appearance. Source: tools/hunter-v2/game.js,
 // put into both BiMsX6Xn.js by tools/patch-hunter-v2.cjs. */
+/* rush-trade-v1: may a shot send this re-peek Hunter back yet? (tools/patch-rush-trade.cjs) */
+function aimH2Traded(n,e,tick,i){const f=n.tradeFirst;if(!(f>0))return true;const st=e.behavior&&e.behavior.shooter;if(!st)return true;if(!(st.readyTick>=0))return false;return tick>=st.readyTick+Math.round(f/i)}
+/* rush-duel-v1: a duelHold Hunter keeps fighting while it sees you (tools/patch-rush-duel.cjs) */
+function aimH2Stay(n,s){return n.duelHold>0&&s.see===1}
+/* rush-strafe-v1: the Hunter's "strafe" fight (tools/patch-rush-strafe.cjs) */
+function aimH2Strafe(n,h,g,p,ux,uz,tick,i,rng,see,crouched){
+ const c=n.strafe;if(!c||!c.travel||!c.speed||!c.dwell)return null;
+ const R=(a,b)=>a+rng.next()*(b-a),half=c.travel[1]/2;
+ if(h.sft!==h.ft){h.sft=h.ft;h.scx=p.x;h.scz=p.z;h.sax=-uz;h.saz=ux;h.sd=rng.next()<.5?-1:1;h.stg=null;h.su=tick;}
+ if(h.stg!==null){const tx=h.scx+h.sax*h.stg,tz=h.scz+h.saz*h.stg;
+  if(Math.hypot(tx-p.x,tz-p.z)<.12||tick>=h.sdl){h.stg=null;h.su=tick+Math.round(R(c.dwell[0],c.dwell[1])/i);return null;}
+  return [tx,tz,h.scap];}
+ if(tick<h.su||!see||crouched)return null;
+ const cur=(p.x-h.scx)*h.sax+(p.z-h.scz)*h.saz;let to;
+ if(c.tap&&rng.next()<c.tap[0]){let q=cur+h.sd*R(c.tap[1],c.tap[2]);if(Math.abs(q)>half){h.sd=-h.sd;q=cur+h.sd*R(c.tap[1],c.tap[2]);}to=Math.max(-half,Math.min(half,q));}
+ else{if(Math.abs(cur)>.05)h.sd=-Math.sign(cur);to=h.sd*R(c.travel[0],c.travel[1])/2;}
+ let tx=h.scx+h.sax*to,tz=h.scz+h.saz*to;
+ for(let k=0;k<6&&!aimRushClear(g,p.x,p.z,tx,tz);k++){to=cur+(to-cur)*.6;tx=h.scx+h.sax*to;tz=h.scz+h.saz*to;}
+ if(Math.abs(to-cur)<.25){h.sd=-h.sd;h.su=tick+Math.round(.15/i);return null;}
+ h.stg=to;h.scap=R(c.speed[0],c.speed[1]);h.sdl=tick+Math.round(1.5/i);return [tx,tz,h.scap];
+}
+function aimH2StrafeCrouch(n,h,tick,i,still,rng){
+ const c=n.strafeCrouch;if(!c||!c.duration||!c.interval)return false;
+ const R=(a,b)=>a+rng.next()*(b-a);
+ if(h.scft!==h.ft){h.scft=h.ft;h.scn=tick+Math.round(R(c.interval[0],c.interval[1])/i);h.scu=-1;}
+ if(h.scu>=0){if(tick<h.scu)return true;h.scu=-1;h.scn=tick+Math.round(R(c.interval[0],c.interval[1])/i);return false;}
+ if(tick>=h.scn&&still&&(h.stg===null||h.stg===void 0)){h.scu=tick+Math.round(R(c.duration[0],c.duration[1])/i);return true;}
+ return false;
+}
+/* rush-adapt-v1: Adaptive Hunters learn what works against you (tools/patch-rush-adapt.cjs) */
+const AIM_H2_LEARN=new Map();globalThis.__aimH2Learn=AIM_H2_LEARN;
+function aimH2Learner(n){const k=String(n.gridKey||"_");let L=AIM_H2_LEARN.get(k);if(!L){L={stats:{mv:{},af:{},fs:{}},open:new Map(),eps:0};AIM_H2_LEARN.set(k,L);}return L}
+function aimH2Pick(n,cat,opts,rng,avoid){
+ const S=aimH2Learner(n).stats[cat];let c=opts;
+ if(avoid!=null&&c.length>1){const f=c.filter((o)=>o!==avoid);if(f.length)c=f;}
+ if(rng.next()<.15)return c[Math.min(c.length-1,Math.floor(rng.next()*c.length))];
+ let best=c[0],bv=-1e9;
+ for(const o of c){const st=S[o],nn=st?st.n:0,v=(st?st.s/(st.n+2):0)+(rng.next()-.5)*1.2/Math.sqrt(nn+1);if(v>bv){bv=v;best=o;}}
+ return best;
+}
+function aimH2LearnOpen(n,e,h,me,tick){const L=aimH2Learner(n),id=String(n.hid);if(L.open.has(id))aimH2LearnClose(n,e,false,tick);L.open.set(id,{h,mv:h.mv,af:h.af,hp:me.health??1e9,dealt:0,tk:tick});}
+function aimH2LearnTick(n,e,me,see){const ep=aimH2Learner(n).open.get(String(n.hid));if(!ep)return;const hp=me.health??1e9;if(see&&hp<ep.hp)ep.dealt=1;ep.hp=hp;}
+function aimH2LearnClose(n,e,died,tick){
+ const L=aimH2Learner(n),id=String(n.hid),ep=L.open.get(id);if(!ep)return;L.open.delete(id);
+ if(tick<ep.tk)died=false;
+ const r=ep.dealt?(died?.3:1):(died?-1:-.2);L.eps++;
+ for(const [cat,o] of [["mv",ep.mv],["af",ep.af],["fs",ep.h&&ep.h.fs]]){
+  if(!o)continue;const S=L.stats[cat];for(const k in S){S[k].n*=.97;S[k].s*=.97;}
+  const st=S[o]||(S[o]={n:0,s:0});st.n+=1;st.s+=r;
+ }
+}
+function aimH2Side(n,me,p,tx,tz,L,o,rng){
+ if(!n.adapt||!me||!me.position||rng.next()>=.75)return o;
+ const P=me.position,qx=(tz-p.z)/L,qz=-(tx-p.x)/L,mx=(p.x+tx)/2,mz=(p.z+tz)/2,fx=-Math.sin(me.yaw||0),fz=-Math.cos(me.yaw||0),a=Math.abs(o)||1;
+ const cosTo=(x,z)=>{const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)||1;return (fx*dx+fz*dz)/d};
+ return cosTo(mx+qx*a,mz+qz*a)<=cosTo(mx-qx*a,mz-qz*a)?a:-a;
+}
 const AIM_H2_MEM=new Map();
 // Next waypoint toward (tx,tz): the farthest cell down the distance field in a clear straight line; on the goal's own
 // cell the exact point. Returns the field value at the bot (Infinity = can't get there).
@@ -4683,11 +4750,11 @@ function aimH2Plan(n,e,t,g,h,p){
   }
   const vi=vias.length?Math.floor(rng.next()*vias.length):-1;
   let mv=pick(moves);if(moves.length>1&&mv===h.lastMove)mv=pick(moves.filter((m)=>m!==h.lastMove));
-  const af=pick(after),combo=di+"|"+vi+"|"+mv+"|"+af;
+  let af=pick(after);if(n.adapt){mv=aimH2Pick(n,"mv",moves,rng,h.lastMove);af=aimH2Pick(n,"af",after,rng,null);}/* rush-adapt-v1 */const combo=di+"|"+vi+"|"+mv+"|"+af;
   best={di,vi,mv,af,combo};
   if(combo!==mem.combo)break;
  }
- h.di=best.di;h.mv=best.mv;h.af=best.af;h.lastDot=best.di;h.lastMove=best.mv;
+ h.di=best.di;h.mv=best.mv;h.af=best.af;h.lastDot=best.di;h.lastMove=best.mv;if(n.adapt)aimH2LearnOpen(n,e,h,me,t.tick);/* rush-adapt-v1 */
  AIM_H2_MEM.set(n.hid,{combo:best.combo});
  const end=best.di>=0?{x:dots[best.di].x,z:dots[best.di].z,dot:1}:{you:1};
  const route=[];
@@ -4695,7 +4762,7 @@ function aimH2Plan(n,e,t,g,h,p){
  else if(!vias.length&&chaos>0){
   // its own way, bent: a point beside the straight line (on a free cell it can reach)
   const tx=end.you?P.x:end.x,tz=end.you?P.z:end.z,L=Math.hypot(tx-p.x,tz-p.z);
-  if(L>6){const f=rng.range(.35,.65),o=(rng.next()*2-1)*(1+3*chaos),qx=(tz-p.z)/L,qz=-(tx-p.x)/L;
+  if(L>6){const f=rng.range(.35,.65),o=aimH2Side(n,me,p,tx,tz,L,(rng.next()*2-1)*(1+3*chaos),rng),qx=(tz-p.z)/L,qz=-(tx-p.x)/L;
    const vx=p.x+(tx-p.x)*f+qx*o,vz=p.z+(tz-p.z)*f+qz*o,k=aimRushCell(g,vx,vz);
    if(!g.block[k]&&aimRushField(g,tx,tz,t.tick,end.you?0:aimH2Key(tx,tz))[k]<1e9)route.push({x:vx,z:vz,via:1});}
  }
@@ -4707,7 +4774,7 @@ function aimHunter2Update(n,e,t,i,s){
  const tick=t.tick,p=e.position,P=me.position,g=aimRushGrid(n),rng=e.rng,chaos=n.chaos??.5,A=n.accel??70;
  if((tick+(e.bornTick|0))%6===0){const see=t.target&&t.target.canSee?t.target.canSee({x:p.x,y:p.y+1.5,z:p.z}):false;if(see){s.see=1;s.seeAt=tick;}else if(tick-(s.seeAt??-1e9)>Math.round(.5/i))s.see=0;}
  let h=s.h;
- if(!h){h=s.h={hp:e.health,shot:me.aimShotTick??-1,cr:0,lastDot:-1,lastMove:null,wt:-99,wx:NaN,wz:NaN};h.speed=(n.runSpeed??5.4)*(1+(rng.next()-.5)*.24*chaos);aimH2Plan(n,e,t,g,h,p);}
+ if(!h&&n.adapt)aimH2LearnClose(n,e,true,tick);/* rush-adapt-v1: shows up again = the last peek died */if(!h){h=s.h={hp:e.health,shot:me.aimShotTick??-1,cr:0,lastDot:-1,lastMove:null,wt:-99,wx:NaN,wz:NaN};h.speed=(n.runSpeed??5.4)*(1+(rng.next()-.5)*.24*chaos);aimH2Plan(n,e,t,g,h,p);}
  if(h.ph==="push"){s.fire=1;aimRushUpdate(n.__push||(n.__push=Object.assign(Object.create(n),{fight:1,hv:0,pose:void 0})),e,t,i,s);return;}
  const dx=P.x-p.x,dz=P.z-p.z,far=Math.hypot(dx,dz)||1e-6,ux=dx/far,uz=dz/far,px=-uz,pz=ux,speed=h.speed*(t.speedScale??1);
  const shot=(me.aimShotTick??-1)!==h.shot;if(shot)h.shot=me.aimShotTick;
@@ -4715,7 +4782,7 @@ function aimHunter2Update(n,e,t,i,s){
  const sp=Math.hypot(s.vx||0,s.vz||0),R=(a,b)=>a+rng.next()*(b-a),T=(sec)=>tick+Math.round(sec/i);
  let gx=p.x,gz=p.z,v=speed,fire=0,fight=false,run=false;
  const startFight=()=>{h.ph="fight";h.ft=tick;h.seen=0;h.blind=0;h.fdur=h.af==="push"?R(1,2.5):R(.8,2.2)*(1+.5*chaos*(rng.next()-.5));
-  const fs=n.fights&&n.fights.length?n.fights:["stand"];h.fs=h.mv==="crouch"?"crouch":h.mv==="jump"?"jump":fs[Math.min(fs.length-1,Math.floor(rng.next()*fs.length))];h.ad=0;h.adEnd=T(R(.35,.7));h.jn=tick;};
+  const fs=n.fights&&n.fights.length?n.fights:["stand"];h.fs=h.mv==="crouch"?"crouch":h.mv==="jump"&&!(n.duelHold>0)?"jump":(n.adapt?aimH2Pick(n,"fs",fs,rng,null):fs[Math.min(fs.length-1,Math.floor(rng.next()*fs.length))]);h.ad=0;h.adEnd=T(R(.35,.7));h.jn=tick;};
  const startPeek=()=>{
   if(h.mv==="hold"){startFight();return;}
   const len=h.mv==="crouch"?R(1.5,2.5):R(2.5,3.5)+chaos*R(-.6,.8);
@@ -4729,7 +4796,7 @@ function aimHunter2Update(n,e,t,i,s){
   const aimed=aimH2AimedAt(me,p.x,p.z)&&rng.next()<.4+.6*chaos;
   if(h.mv==="delay"||aimed)h.until=T(h.mv==="delay"?R(.3,.3+1.7*(.3+.7*chaos)):R(.3,1));else h.until=tick;
   if(h.mv==="jiggle"){h.jl=rng.next()<.5?1:2;h.jph=1;h.jx=p.x;h.jz=p.z;h.jsd=rng.next()<.5?-1:1;if(!aimRushClear(g,p.x,p.z,p.x+px*h.jsd*.6,p.z+pz*h.jsd*.6))h.jsd=-h.jsd;h.fx=p.x+px*h.jsd*.6;h.fz=p.z+pz*h.jsd*.6;h.jend=T(.45);}};
- const goBack=()=>{
+ const goBack=()=>{if(n.adapt)aimH2LearnClose(n,e,false,tick);/* rush-adapt-v1 */
   // cover: the latest point of its way in, at least 2 m back, from where it can't see you
   let c=null;for(let k=h.trail.length-1;k>=0;k--){const q=h.trail[k];if(Math.hypot(q.x-p.x,q.z-p.z)<2)continue;if(!c)c=q;if(!(t.target&&t.target.canSee&&t.target.canSee({x:q.x,y:q.y+1.5,z:q.z}))){c=q;break;}}
   if(!c){h.ph="wait";h.until=T(R(.3,.8));return;}
@@ -4759,14 +4826,14 @@ function aimHunter2Update(n,e,t,i,s){
  if(h.ph==="swing"){gx=h.fx;gz=h.fz;v=speed;if(Math.hypot(h.fx-p.x,h.fz-p.z)<.12&&sp<.8||tick>=h.until){startFight();gx=p.x;gz=p.z;v=0;}}
  if(h.ph==="fight"){
   fight=true;fire=1;v=0;gx=p.x;gz=p.z;
-  if(s.see===1){h.seen+=i;h.blind=0;}else h.blind+=i;
+  if(s.see===1){h.seen+=i;h.blind=0;}else h.blind+=i;if(n.adapt)aimH2LearnTick(n,e,me,s.see===1);/* rush-adapt-v1 */
   if(h.fs==="ad"){/* A-D sideways only, stops to shoot in between */
    if(h.ad===1){gx=h.fx;gz=h.fz;v=speed;if(Math.hypot(h.fx-p.x,h.fz-p.z)<.12&&sp<.8||tick>=h.adEnd){h.ad=0;h.adEnd=T(R(.35,.7));}}
    else if(tick>=h.adEnd&&s.see===1){const sd=rng.next()<.7?-(h.adSide||1):(h.adSide||1),L=R(1.2,2.4);let tx=p.x+px*sd*L,tz=p.z+pz*sd*L;for(let k=0;k<4&&!aimRushClear(g,p.x,p.z,tx,tz);k++){tx=p.x+(tx-p.x)*.6;tz=p.z+(tz-p.z)*.6;}h.adSide=sd;if(Math.hypot(tx-p.x,tz-p.z)>.6){h.fx=tx;h.fz=tz;h.ad=1;h.adEnd=T(.8);}else h.adEnd=T(.3);}
   }
-  const shotAt=(shot||hit)&&s.see===1;
-  if(h.af==="push"&&h.seen>h.fdur){h.ph="push";}
-  else if(h.af==="repeek"&&(h.seen>h.fdur||shotAt&&rng.next()<.5+.5*chaos))goBack();
+  if(h.fs==="strafe"){const q=aimH2Strafe(n,h,g,p,ux,uz,tick,i,rng,s.see===1,h.cr>.05);if(q){gx=q[0];gz=q[1];v=q[2];}}/* rush-strafe-v1 */const shotAt=(shot||hit)&&s.see===1;
+  if(h.af==="push"&&h.seen>h.fdur&&!aimH2Stay(n,s)){h.ph="push";}
+  else if(h.af==="repeek"&&(h.seen>h.fdur&&!aimH2Stay(n,s)||shotAt&&rng.next()<.5+.5*chaos&&aimH2Traded(n,e,tick,i)))goBack();
   else if(h.blind>4)goBack();/* it doesn't see you from there: tries another spot */
  }
  if(h.ph==="back"){gx=p.x;gz=p.z;run=true;aimH2Path(g,h,tick,h.cx,h.cz,p,aimH2Key(h.cx,h.cz));gx=h.wx;gz=h.wz;if(Math.hypot(h.cx-p.x,h.cz-p.z)<.4||tick>=h.until){h.ph="wait";h.until=T(R(.3,.3+1.2*chaos));}}
@@ -4792,7 +4859,7 @@ function aimHunter2Update(n,e,t,i,s){
  if(fight&&h.fs==="jump"&&(h.jt===void 0||(tick-h.jt)*i>=jt)&&tick>=h.jn){h.jt=tick;h.jn=tick+Math.round((jt+R(.6,1.6))/i);}
  const E=h.jt===void 0?1e9:(tick-h.jt)*i;
  if(E<jt){p.y+=Math.max(0,jv*E-.5*G*E*E);s.vy=jv-G*E;s.air=1;}
- const still=Math.hypot(s.vx||0,s.vz||0)<.8,cw=fight&&h.fs==="crouch"&&still?1:0;h.cr+=Math.max(-i/.15,Math.min(i/.15,cw-h.cr));
+ const still=Math.hypot(s.vx||0,s.vz||0)<.8,cw=fight&&(h.fs==="crouch"||h.fs==="strafe"&&aimH2StrafeCrouch(n,h,tick,i,still,rng))&&still?1:0;h.cr+=Math.max(-i/.15,Math.min(i/.15,cw-h.cr));
  e.behavior.studioCrouch={born:e.bornTick,amount:h.cr,low:h.cr>.5,nextAt:-1,until:-1};
  AIM_RUSH_POS.set(e,{x:p.x,z:p.z,t:tick,k:n.gridKey});
 }

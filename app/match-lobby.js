@@ -424,7 +424,14 @@
       sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(bots.mirror)); sw.setAttribute("aria-label", "Mirror");
       sw.title = "Bots copy your moves, aim and shots. The rank does nothing then.";
       sw.append(el("b", "", bots.mirror ? "On" : "Off"), el("small", "", "Mirror"));
-      box.append(row, sw);
+      // rush-style-v1: how the bots fight (app/aim-rush-room.js STYLES); Mirror wins over it
+      const STYLES = [["made", "Original", "Runs in and swings once, like the card was made"], ["madecrouch", "Original bot with crouch", "Original, but while it fights it sometimes half-crouches (0.4 s) and sometimes fully crouches (1 s)"],["human", "Human", "Each bot peeks like a different person (swings, jiggles, waits, crouch peeks, re-peeks), then stands and shoots like Original"], ["aggressive", "Aggressive", "Every peek incl. jump peeks, pushes you, as unpredictable as it gets; stands and shoots like Original"], ["mixed", "Mixed", "Half the bots Human, half Aggressive; with an odd count, each round picks which side gets the extra bot"], ["peeker", "Peeker", "Hunts you down, swings out, then fights like an Unpredictable Strafer: quick A-D taps and strafes, short stops, the odd crouch"], ["adaptive", "Adaptive", "Learns what works against you this session (which peeks you lose to, whether to re-peek or push, how to fight) and comes in away from your crosshair"]]; // rush-mixed-v1, rush-strafe-v1, rush-adapt-v1
+      const at = Math.max(0, STYLES.findIndex((x) => x[0] === (bots.style || "human")));
+      const st = stepper("Bot style", STYLES[at][1], "rstyle", STYLES[Math.max(0, at - 1)][0], STYLES[Math.min(STYLES.length - 1, at + 1)][0], at > 0, at < STYLES.length - 1);
+      st.firstChild.setAttribute("aria-label", "Bot style: previous"); st.lastChild.setAttribute("aria-label", "Bot style: next");
+      st.title = bots.mirror ? "Mirror is on: the bots copy you" : STYLES[at][2];
+      if (bots.mirror) st.classList.add("is-dim");
+      box.append(row, st, sw);
     }
     if (state && state.eligible && ranks) {
       const at = Math.max(0, ranks.findIndex((x) => x.id === state.rank)), r = ranks[at];
@@ -870,6 +877,7 @@
     if (a === "rank") { window.__aimEnemyRank?.set(g.code, val); return paintStage(); }
     if (a === "bots") { const p = window.__aimRushPicks?.get(g.code); if (p) window.__aimRushPicks.change(g.code, { bots: p.bots + Number(val) }); return paintStage(); }
     if (a === "mirror") { const p = window.__aimRushPicks?.get(g.code); if (p) window.__aimRushPicks.change(g.code, { mirror: !p.mirror }); return paintStage(); }
+    if (a === "rstyle") { const p = window.__aimRushPicks?.get(g.code); if (p) window.__aimRushPicks.change(g.code, { style: val }); return paintStage(); } // rush-style-v1
   }
 
   function mount(view) {
